@@ -24,27 +24,37 @@ class BaseHandler(HubOAuthenticated, web.RequestHandler):
     def prepare(self):
         super().prepare()
         # check request ips early on all handlers
-        self.check_request_ip()
+        self.check_request_allowed()
 
     skip_check_request_ip = False
 
     def check_request_ip(self):
-        """Check network block list, if any"""
-        ban_networks = self.settings.get("ban_networks")
-        if self.skip_check_request_ip or not ban_networks:
+        """Check whether IP should be blocked"""
+        if self.skip_check_request_ip:
             return
+
         request_ip = self.request.remote_ip
-        match = ip_in_networks(
-            request_ip,
-            ban_networks,
-        )
-        if match:
-            network_spec = match
-            message = ban_networks[network_spec]
-            app_log.warning(
-                f"Blocking request from {request_ip} matching banned network {network_spec}: {message}"
+
+        ban_networks = self.settings.get("ban_networks")
+        if ban_networks:
+            match = ip_in_networks(
+                request_ip,
+                ban_networks,
             )
-            raise web.HTTPError(403, f"Requests from {message} are not allowed")
+            if match:
+                network_spec = match
+                message = ban_networks[network_spec]
+                app_log.warning(
+                    f"Blocking request from {request_ip} matching banned network {network_spec}: {message}"
+                )
+                raise web.HTTPError(403, f"Requests from {message} are not allowed")
+
+        check_request_ban = self.settings.get("check_request_ban")
+        if check_request_ban:
+            reason = check_request_ban(ip=request_ip)
+            if reason:
+                app_log.warning(f"Blocking request from {request_ip}: {reason}")
+                raise web.HTTPError(403, "Request not allowed")
 
     def token_origin(self):
         """Compute the origin used by build tokens

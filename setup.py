@@ -70,5 +70,8 @@ setup(
         #   for building documentation which inspects the source code.
         #
         "pycurl": ["pycurl"],
+        # Additional dependencies for public production deployments
+        # - redis/valkey can be used for tracking abuse
+        "recommended": ["pycurl", "redis"],
     },
 )

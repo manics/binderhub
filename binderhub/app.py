@@ -795,6 +795,28 @@ class BinderHub(Application):
 
         return networks
 
+    check_request_ban = Callable(
+        help="""
+        A callable that checks whether an incoming request should be banned.
+        It must return None if the request is allowed, or a non-empty string
+        containing the reason for banning if the request is banned.
+
+        Currently only the source ip if passed, but additional variables may
+        be added in future
+
+            def is_request_banned(*, ip, **kwargs):
+                if ip == "127.0.0.1":
+                    return False
+                return "IP is not allowed"
+
+            c.BinderHub.check_request_ban = is_request_banned
+
+        If ban_networks is also set then both checks must pass for the request
+        to be allowed.
+        """,
+        config=True,
+    )
+
     tornado_settings = Dict(
         config=True,
         help="""
@@ -984,6 +1006,7 @@ class BinderHub(Application):
                 "build_token_check_origin": self.build_token_check_origin,
                 "build_token_secret": self.build_token_secret,
                 "build_token_expires_seconds": self.build_token_expires_seconds,
+                "check_request_ban": self.check_request_ban,
                 "example_builder": example_builder,
                 "pod_quota": self.pod_quota,
                 "per_repo_quota": self.per_repo_quota,
